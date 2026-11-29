@@ -148,8 +148,10 @@ export default async function Page({
   pageDataJSON.previewHost = sitePreview?.root.hostname;
 
   const theme: string = siteThemeOf(pageDataJSON?.siteNode);
-  const baseType = pageDataJSON?.model?.data?.sys?.baseType as string;
-  const type = pageDataJSON?.model?.data?.sys?.type as string;
+  // A page that Neon builds (the page of an Author) is custom data: its types are on the data itself, not in `sys`
+  const pageData = pageDataJSON?.model?.data as unknown as { sys?: Record<string, string>; baseType?: string; type?: string };
+  const baseType = (pageData?.sys?.baseType ?? pageData?.baseType) as string;
+  const type = (pageData?.sys?.type ?? pageData?.type) as string;
   console.log('Resolving page for baseType:', baseType, 'type:', type, 'theme:', theme);
 
   // Content block html is rendered on its own, without the editor toolbar
@@ -181,7 +183,7 @@ export default async function Page({
         <LoggedUserBar
           data={{
             ...pageDataJSON,
-            editUrl: `${process.env.NEON_APP_URL}/neon/app/open/${pageDataJSON.model.data.id}`,
+            editUrl: `${process.env.NEON_APP_URL}/neon/app/open/${(pageData as { authorId?: string })?.authorId ?? pageDataJSON.model.data.id}`,
           }}
         />
       </LegacyIsland>

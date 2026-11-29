@@ -7,6 +7,7 @@ import ContentEditable from '@/app/components/utilities/ContentEditable';
 import CustomComponent from '@/app/components/base/CustomComponentClient';
 import { AuthorComponent, EmbeddedAuthors } from '@/app/_v2/leaves/AuthorComponent';
 import type { AuthorNodeModel } from '@/lib/authors';
+import { componentNodeId } from '@/lib/componentNodeId';
 
 /** The `entry` values of the `*-params` child of a component node, on top of the attributes of the node. */
 function collectComponentParams(content: ContentElement): Record<string, string> {
@@ -463,8 +464,7 @@ export const renderContent = (
       if (content?.nodeType?.match?.(/^[a-z]+-component/)?.[0]) {
         const componentname = content.attributes?.componentname ?? '';
         const Resolved = customComponents?.get(componentname);
-        const NEON_ID_RE = /(?:^|\/)([0-9a-f]{4}-[0-9a-f]{12}-[0-9a-f]{12}-\d+)(?:\/|$)/i;
-        const neonEmbedId = (content.attributes?.href ?? '').match(NEON_ID_RE)?.[1];
+        const neonEmbedId = componentNodeId(content.attributes);
         const model = neonEmbedId ? nodeDataMap?.get(neonEmbedId) : undefined;
 
         const isNavigable = content.nodeType === 'story-component' || content.nodeType === 'liveblog-component';

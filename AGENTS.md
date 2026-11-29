@@ -92,7 +92,7 @@ capability overview in the Neon technical documentation's `front-end-poc` sectio
     contract is still undefined in Neon). `BlockSlot` renders a brand module (by block `sys.type`), or a
     webpage-like block through `ZoneRenderer`, or a dashed placeholder in PREVIEW; nothing in LIVE.
 14. Authors (biographies). An Author is a node of base type `author`; its delivered node carries
-  `attributes.author` (`kind`, `name`, `nickName` rich text, ordered `contacts` of `label`/`icon`/`uri`) and
+  `attributes.authorMeta` (`authorKind`, `authorName`, `authorsMetadata` with the `nickName` rich text and the ordered `contacts` of `label`/`icon`/`uri`) and
   a story carries its resolved Authors in `attributes.linkedAuthors` (`id`, `name`, `nickName`, `url`);
   the Author URL is the virtual page `/<prefix>/<shortid>/<slug>` that Neon owns.
   `src/lib/authors.ts` is the only module that knows this contract.
@@ -104,9 +104,14 @@ capability overview in the Neon technical documentation's `front-end-poc` sectio
     delivered renders nothing.
   - `story-component-params` `authors` (`on` | `off` | `name-right`, default `off`) shows the linked Authors of the
     embedded story next to it (`EmbeddedAuthors`), outside the link of the item.
-  - The author page (`sys.baseType` `author`) is `AuthorPage`: the Author is the first child of the page
-    model, followed by the content that mentions it; a legacy page of a free text author has no Author
-    node and lists the content only.
+  - The author page (`sys.baseType` `author`) is `AuthorPage`; its model is the one of an article page: the root is the
+    Author and its `children` are the latest 20 articles and liveblogs that mention it, by first publication. The page is
+    the biography (photo or initials, name, nickname as the line under it, `summary` and `text` of the story of the Author,
+    tag chips, contact buttons, number of articles) and, after a rule, `AuthorItems`: a grid of cards with a search box, the
+    older stories read while the page is scrolled or with "Load more stories" (`/api/search`, `param.authors=<familyRef>`;
+    the queries are built by `authorItemsSearchParams` in `src/lib/authorItems.ts`; a text searches the full text of the
+    articles and liveblogs of the Author in the order of the search page). A legacy page of a free text author is custom
+    data and lists the content only.
   - Contact icons are the SVGs of the `contacts` set at `/shared/uicomponents/icons/contacts/<name>.svg`
     (proxy of the uicomponents service), rendered 14x14. Only `https`, `mailto` and `tel` contact URIs
     become links. The nickname goes through `sanitizeZoneSummary`, never as raw HTML.

@@ -3,15 +3,19 @@ import type { SummaryInline } from '@/lib/accessories/zoneHeadTypes';
 
 /**
  * Author contract consumed from Neon (NEON-2778). An Author is a node of the base type `author`; its delivered
- * node carries `attributes.author` and a story carries its resolved Authors in `attributes.linkedAuthors`.
+ * node carries `attributes.authorMeta` (what is specific of an Author) and a story carries its resolved Authors in
+ * `attributes.linkedAuthors`. The page of an Author has the Author node as root and the content that mentions it as
+ * children.
  */
 export type AuthorContact = { label: string; icon: string; uri: string };
 
-export type AuthorNodeAttributes = {
-  kind?: string;
-  name?: string;
-  nickName?: string;
-  contacts?: AuthorContact[];
+export type AuthorsMetadata = { nickName?: string; contacts?: AuthorContact[] };
+
+/** `attributes.authorMeta`: the ids of the subject and of the associated users are internal and are not delivered. */
+export type AuthorMeta = {
+  authorKind?: string;
+  authorName?: string;
+  authorsMetadata?: AuthorsMetadata;
 };
 
 export type LinkedAuthor = { id: string; name: string; nickName?: string; url?: string };
@@ -20,7 +24,7 @@ export type AuthorNodeModel = {
   title?: string;
   summary?: string;
   url?: string;
-  attributes?: { author?: AuthorNodeAttributes; linkedAuthors?: LinkedAuthor[] } & Record<string, unknown>;
+  attributes?: { authorMeta?: AuthorMeta; linkedAuthors?: LinkedAuthor[] } & Record<string, unknown>;
 };
 
 export const AUTHOR_ALIGNS = ['left', 'center', 'right'] as const;
@@ -71,8 +75,8 @@ export function isSafeContactUri(raw: string | undefined): raw is string {
   }
 }
 
-export function safeContacts(author: AuthorNodeAttributes | undefined): AuthorContact[] {
-  return (author?.contacts ?? []).filter(
+export function safeContacts(metadata: AuthorsMetadata | undefined): AuthorContact[] {
+  return (metadata?.contacts ?? []).filter(
     (contact): contact is AuthorContact => !!contact?.label && isSafeContactUri(contact.uri),
   );
 }
@@ -101,15 +105,15 @@ export type AuthorView = {
 
 /** The view of an Author from its delivered node; undefined when the node is not an Author the site can show. */
 export function resolveAuthorView(model: AuthorNodeModel | null | undefined): AuthorView | undefined {
-  const author = model?.attributes?.author;
-  const name = author?.name || model?.title;
+  const meta = model?.attributes?.authorMeta;
+  const name = meta?.authorName || model?.title;
   if (!model || !name) return undefined;
   return {
     name,
     url: model.url || undefined,
-    nickName: nickNameInline(author?.nickName),
+    nickName: nickNameInline(meta?.authorsMetadata?.nickName),
     summary: model.summary?.trim() || undefined,
-    contacts: safeContacts(author),
+    contacts: safeContacts(meta?.authorsMetadata),
   };
 }
 
@@ -121,3 +125,46 @@ export function embeddedAuthorsToShow(
   if (mode === 'off') return [];
   return (model?.attributes?.linkedAuthors ?? []).filter(author => !!author?.name);
 }
+
+type Crops = { dynamicCropsResourceUrls?: Record<string, string> };
+
+/**
+ * The photo of an Author: the square crop of its picture (`AuthorSquare…`), else any square, else the first crop the
+ * delivery gives, so a portrait that was only cropped some other way still shows. The picture of the Author story is a
+ * hyperlink image (the one of its image group); a main or teaser picture is taken first when the node has one.
+ */
+export function authorPhotoUrl(model: { links?: unknown } | null | undefined): string | undefined {
+  const links = model?.links as
+    | { system?: { mainPicture?: Crops[]; teaserPicture?: Crops[] }; hyperlink?: { image?: Crops[] } }
+    | undefined;
+  const crops = [links?.system?.mainPicture?.[0], links?.system?.teaserPicture?.[0], ...(links?.hyperlink?.image ?? [])]
+    .map(link => link?.dynamicCropsResourceUrls)
+    .find(urls => urls && Object.keys(urls).length > 0);
+  if (!crops) return undefined;
+  const names = Object.keys(crops);
+  const name =
+    names.find(key => key.toLowerCase().startsWith('authorsquare')) ??
+    names.find(key => key.toLowerCase().startsWith('square')) ??
+    names[0];
+  return name ? crops[name] : undefined;
+}
+
+/** The letters of the circle that stands for a missing photo: at most two, of the first and the last word. */
+export function authorInitials(name: string | undefined): string {
+  const words = (name ?? '').trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return '';
+  const first = words[0][0];
+  const last = words.length > 1 ? words[words.length - 1][0] : '';
+  return `${first}${last}`.toUpperCase();
+}
+
+/** The tags of an Author for the chips under the biography: the strings of the tag families the delivery gives. */
+export function authorTags(attributes: Record<string, unknown> | undefined): string[] {
+  const tags: string[] = [];
+  for (const family of ['tags', 'keywords']) {
+    const value = attributes?.[family];
+    if (Array.isArray(value)) tags.push(...value.filter((tag): tag is string => typeof tag === 'string' && tag !== ''));
+  }
+  return [...new Set(tags)];
+}
+

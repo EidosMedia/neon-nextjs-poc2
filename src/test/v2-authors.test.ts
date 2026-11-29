@@ -1,5 +1,12 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import {
+  appendAuthorItems,
+  authorItemsSearchParams,
+  hasMoreAuthorItems,
+} from '@/lib/authorItems';
+import { componentNodeId } from '@/lib/componentNodeId';
+import { authorInitials, authorPhotoUrl, authorTags } from '@/lib/authors';
 import { AuthorComponent, EmbeddedAuthors } from '@/app/_v2/leaves/AuthorComponent';
 import {
   contactIconUrl,
@@ -16,15 +23,17 @@ const model: AuthorNodeModel = {
   summary: 'Reports on the sea.',
   url: '/author/1abc/quincy-quill',
   attributes: {
-    author: {
-      kind: 'EDITORIAL_USER',
-      name: 'Quincy Quill',
-      nickName: '<p>The <em>Quill</em></p>',
-      contacts: [
-        { label: 'Mail', icon: 'mail', uri: 'mailto:q@example.com' },
-        { label: 'Evil', icon: 'x', uri: 'javascript:alert(1)' },
-        { label: 'Site', icon: '../bad', uri: 'https://example.com/q' },
-      ],
+    authorMeta: {
+      authorKind: 'EDITORIAL_USER',
+      authorName: 'Quincy Quill',
+      authorsMetadata: {
+        nickName: '<p>The <em>Quill</em></p>',
+        contacts: [
+          { label: 'Mail', icon: 'mail', uri: 'mailto:q@example.com' },
+          { label: 'Evil', icon: 'x', uri: 'javascript:alert(1)' },
+          { label: 'Site', icon: '../bad', uri: 'https://example.com/q' },
+        ],
+      },
     },
     linkedAuthors: [
       { id: 'a', name: 'Quincy Quill', url: '/author/1abc/quincy-quill' },
@@ -78,7 +87,7 @@ describe('AuthorComponent', () => {
   });
 
   test('the simple look is the name, linked to the author page, aligned as set, without summary and contacts', () => {
-    const html = render({ align: 'center', look: 'simple', contacts: 'off' }, { ...model, attributes: { author: { name: 'Quincy Quill' } } });
+    const html = render({ align: 'center', look: 'simple', contacts: 'off' }, { ...model, attributes: { authorMeta: { authorName: 'Quincy Quill' } } });
     expect(html).toContain('v2-author--center');
     expect(html).toContain('href="/author/1abc/quincy-quill"');
     expect(html).toContain('>Quincy Quill<');
@@ -126,5 +135,102 @@ describe('Authors of an embedded story', () => {
 
   test('a story without linked Authors shows nothing', () => {
     expect(renderToStaticMarkup(createElement(EmbeddedAuthors, { mode: 'on', model: { title: 'x' } }))).toBe('');
+  });
+});
+
+describe('the node that a component points to', () => {
+  const ID = '0800-222d62b868e1-850e1ba1916c-1029';
+
+  test('the targetId of the delivery wins, also when the href is normalized', () => {
+    expect(componentNodeId({ targetId: ID, href: '#neon%3A%2F%2F0800-222d62b868e1-850e1ba1916c-1029' })).toBe(ID);
+  });
+
+  test('the href is the fallback, in the normalized, plain and url forms', () => {
+    expect(componentNodeId({ href: '#neon%3A%2F%2F' + ID })).toBe(ID);
+    expect(componentNodeId({ href: 'neon://' + ID })).toBe(ID);
+    expect(componentNodeId({ href: '/api/nodes/' + ID + '/' })).toBe(ID);
+  });
+
+  test('nothing for an empty component or a value that is not an id', () => {
+    expect(componentNodeId(undefined)).toBeUndefined();
+    expect(componentNodeId({ href: '' })).toBeUndefined();
+    expect(componentNodeId({ targetId: 'abc', href: '#neon%3A%2F%2F' })).toBeUndefined();
+  });
+});
+
+describe('the content of the page of an Author', () => {
+  const authorId = '0800-222d62b868e1-850e1ba1916c-1029';
+
+  test('the listing is the articles and liveblogs of the Author, by first publication, 20 a page', () => {
+    const params = authorItemsSearchParams({ authorId });
+
+    expect(params.getAll('baseType')).toEqual(['article', 'liveblog']);
+    expect(params.get('param.authors')).toBe(authorId);
+    expect(params.get('sorting')).toBe('-pubInfo.firstPublicationTime');
+    expect(params.get('limit')).toBe('20');
+    expect(params.get('offset')).toBe('0');
+    expect(params.has('query')).toBe(false);
+  });
+
+  test('a text search keeps the condition on the Author and the order of the search page', () => {
+    const params = authorItemsSearchParams({ authorId, query: '  sea  ', offset: 40 });
+
+    expect(params.get('query')).toBe('sea');
+    expect(params.get('param.authors')).toBe(authorId);
+    expect(params.has('sorting')).toBe(false);
+    expect(params.get('offset')).toBe('40');
+  });
+
+  test('a blank text is the plain listing and a negative offset is the first page', () => {
+    const params = authorItemsSearchParams({ authorId, query: '   ', offset: -5 });
+
+    expect(params.has('query')).toBe(false);
+    expect(params.get('sorting')).toBe('-pubInfo.firstPublicationTime');
+    expect(params.get('offset')).toBe('0');
+  });
+
+  test('more content is read until the counted one is loaded', () => {
+    expect(hasMoreAuthorItems(20, 45)).toBe(true);
+    expect(hasMoreAuthorItems(45, 45)).toBe(false);
+    expect(hasMoreAuthorItems(0, undefined)).toBe(false);
+  });
+
+  test('a page is appended without repeating a content already shown', () => {
+    const current = [{ nodeData: { id: 'a' } }, { nodeData: { id: 'b' } }];
+    const next = [{ nodeData: { id: 'b' } }, { nodeData: { id: 'c' } }];
+
+    expect(appendAuthorItems(current, next).map(item => item.nodeData?.id)).toEqual(['a', 'b', 'c']);
+  });
+});
+
+describe('the biography of an Author', () => {
+  test('the photo is the square crop of the main picture, else any square, else the first crop', () => {
+    const links = (crops: Record<string, string>) => ({ system: { mainPicture: [{ dynamicCropsResourceUrls: crops }] } });
+
+    expect(authorPhotoUrl({ links: links({ AuthorPortrait_large: '/p', AuthorSquare_large: '/s' }) })).toBe('/s');
+    expect(authorPhotoUrl({ links: links({ Wide_large: '/w', Square_small: '/q' }) })).toBe('/q');
+    expect(authorPhotoUrl({ links: links({ Wide_large: '/w' }) })).toBe('/w');
+    expect(
+      authorPhotoUrl({ links: { hyperlink: { image: [{ dynamicCropsResourceUrls: { AuthorPortrait_small: '/p', AuthorSquare_small: '/h' } }] } } }),
+    ).toBe('/h');
+    expect(authorPhotoUrl({ links: {} })).toBeUndefined();
+    expect(authorPhotoUrl(null)).toBeUndefined();
+  });
+
+  test('the initials are the first letters of the first and the last word', () => {
+    expect(authorInitials('Sample Author')).toBe('SA');
+    expect(authorInitials(' quincy  ')).toBe('Q');
+    expect(authorInitials('Ana Maria de Souza')).toBe('AS');
+    expect(authorInitials(undefined)).toBe('');
+  });
+
+  test('the tags are the strings of the tag families, without repeats', () => {
+    expect(authorTags({ tags: ['economy', 'markets'], keywords: ['markets', 'work', 3 as unknown as string] })).toEqual([
+      'economy',
+      'markets',
+      'work',
+    ]);
+    expect(authorTags({ tags: [] })).toEqual([]);
+    expect(authorTags(undefined)).toEqual([]);
   });
 });

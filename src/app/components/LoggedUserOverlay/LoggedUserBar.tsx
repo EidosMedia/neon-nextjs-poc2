@@ -93,7 +93,7 @@ const LoggedUserBar: React.FC<LoggedUserBarProps> = ({ data, siteName }) => {
 
   const webPageType =
     'model' in data &&
-    ['webpage', 'homewebpage', 'sectionwebpage'].includes(data.model.data.sys.baseType);
+    ['webpage', 'homewebpage', 'sectionwebpage'].includes(data.model.data.sys?.baseType);
 
   const shouldShowInspectSwitch =
     'model' in data && (webPageType || (inspectItemsVisible && normalizedViewStatus === ViewStatusEnum.PREVIEW));
