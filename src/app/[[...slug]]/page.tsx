@@ -1,11 +1,12 @@
 import { cookies, headers } from 'next/headers';
 import { connection as requestConnection } from 'next/server';
-import { notFound, redirect } from 'next/navigation';
+import { notFound, permanentRedirect, redirect } from 'next/navigation';
 import { resolvePageComponent, resolveRenderTheme } from '../_themeRouter';
 import LoggedUserBar from '../components/LoggedUserOverlay/LoggedUserBar';
 import ViewportFrame from '../components/LoggedUserOverlay/ViewportFrame';
 import type { Metadata } from 'next';
 import { getAuthOptions } from '@/utilities/security';
+import { isAuthorPagePath, withAuthorPageSlash } from '@/lib/authors';
 import { siteThemeOf, withSiteTheme } from '@/lib/accessories/defaultThemeAccessories';
 import { isV2Theme } from '@/lib/accessories/definitions';
 import LegacyIsland from '../_v2/ui/LegacyIsland';
@@ -132,8 +133,9 @@ export default async function Page({
     notFound();
   }
 
-  // handle redirection
+  // handle redirection; the address of an Author page that moved to its current slug is a permanent redirect with the slash
   if (result.redirectLocation) {
+    if (isAuthorPagePath(result.redirectLocation)) permanentRedirect(withAuthorPageSlash(result.redirectLocation));
     redirect(result.redirectLocation);
   }
 
@@ -183,7 +185,7 @@ export default async function Page({
         <LoggedUserBar
           data={{
             ...pageDataJSON,
-            editUrl: `${process.env.NEON_APP_URL}/neon/app/open/${(pageData as { authorId?: string })?.authorId ?? pageDataJSON.model.data.id}`,
+            editUrl: `${process.env.NEON_APP_URL}/neon/app/open/${pageDataJSON.model.data.id}`,
           }}
         />
       </LegacyIsland>

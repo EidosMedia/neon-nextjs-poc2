@@ -46,6 +46,13 @@ export function authorItemsSearchParams({
 export const hasMoreAuthorItems = (loaded: number, total: number | undefined): boolean =>
   typeof total === 'number' && loaded < total;
 
+/**
+ * The position in the content of the Author of the next item to read: a plain listing goes on from the first item of the
+ * page that the model gave (`start`); a text search counts its own results from zero.
+ */
+export const authorItemsPosition = (start: number, loaded: number, query: string): number =>
+  query ? loaded : start + loaded;
+
 type Identified = { nodeData?: { id?: string } };
 
 /** Adds a page of results, never twice the same content (a new publication can move the next page by one). */

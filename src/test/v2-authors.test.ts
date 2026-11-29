@@ -2,11 +2,12 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
   appendAuthorItems,
+  authorItemsPosition,
   authorItemsSearchParams,
   hasMoreAuthorItems,
 } from '@/lib/authorItems';
 import { componentNodeId } from '@/lib/componentNodeId';
-import { authorInitials, authorPhotoUrl, authorSummary, authorTags } from '@/lib/authors';
+import { authorInitials, authorPhotoUrl, authorSummary, authorTags, isAuthorPagePath, withAuthorPageSlash } from '@/lib/authors';
 import { AuthorComponent, EmbeddedAuthors } from '@/app/_v2/leaves/AuthorComponent';
 import {
   contactIconUrl,
@@ -101,6 +102,36 @@ describe('AuthorComponent', () => {
     expect(html).not.toContain('>Quincy Quill<');
   });
 
+  test('a link of the nickname is not nested in the link of the author', () => {
+    const linked = {
+      ...model,
+      attributes: {
+        ...model.attributes,
+        authorMeta: {
+          ...model.attributes?.authorMeta,
+          authorsMetadata: { nickName: '<p>The <a href="https://quill.example">Quill</a></p>', contacts: [] },
+        },
+      },
+    } as AuthorNodeModel;
+    const html = render({}, linked);
+    expect(html.match(/<a /g)).toHaveLength(1);
+    expect(html).toContain('The Quill');
+  });
+
+  test('a nickname with links up to the visible limit is kept, not replaced by the name', () => {
+    const links = Array.from({ length: 9 }, () => '<a href="https://quill.example/x">aaaaaaaaaaaaaaaaaaaa</a>').join(' ');
+    const linked = {
+      ...model,
+      attributes: {
+        ...model.attributes,
+        authorMeta: { ...model.attributes?.authorMeta, authorsMetadata: { nickName: `<p>${links}</p>`, contacts: [] } },
+      },
+    } as AuthorNodeModel;
+    const html = render({}, linked);
+    expect(html).toContain('aaaaaaaaaaaaaaaaaaaa');
+    expect(html).not.toContain('>Quincy Quill<');
+  });
+
   test('the summary look adds the citation of the summary', () => {
     expect(render({ look: 'summary' })).toContain('“Reports on the sea.”');
   });
@@ -144,9 +175,11 @@ describe('Authors of an embedded story', () => {
     expect(renderToStaticMarkup(createElement(EmbeddedAuthors, { mode: undefined, model }))).toBe('');
     const right = renderToStaticMarkup(createElement(EmbeddedAuthors, { mode: 'name-right', model }));
     expect(right).toContain('v2-embedded-authors--right');
-    expect(right).toContain('href="/author/1abc/quincy-quill"');
+    // name-right shows the names only: no link, the names of the item are not clickable
+    expect(right).not.toContain('<a ');
     expect(right).not.toContain('javascript:');
     expect(right).toContain('Bad Link');
+    expect(renderToStaticMarkup(createElement(EmbeddedAuthors, { mode: 'on', model }))).toContain('href="/author/1abc/quincy-quill"');
   });
 
   test('a story without linked Authors shows nothing', () => {
@@ -171,6 +204,32 @@ describe('the node that a component points to', () => {
     expect(componentNodeId(undefined)).toBeUndefined();
     expect(componentNodeId({ href: '' })).toBeUndefined();
     expect(componentNodeId({ targetId: 'abc', href: '#neon%3A%2F%2F' })).toBeUndefined();
+  });
+});
+
+describe('the links of an Author page', () => {
+  const shortId = '1abcdefghijklm';
+
+  test('the address of an Author page is served with its trailing slash, the other addresses are unchanged', () => {
+    expect(withAuthorPageSlash(`/author/${shortId}/quincy-quill`)).toBe(`/author/${shortId}/quincy-quill/`);
+    expect(withAuthorPageSlash(`/author/${shortId}/quincy-quill/2?x=1`)).toBe(`/author/${shortId}/quincy-quill/2/?x=1`);
+    expect(withAuthorPageSlash(`/author/${shortId}/quincy-quill/`)).toBe(`/author/${shortId}/quincy-quill/`);
+    expect(withAuthorPageSlash('/about')).toBe('/about');
+    expect(withAuthorPageSlash('https://example.com/author/x')).toBe('https://example.com/author/x');
+  });
+
+  test('only a path of an Author page is recognised: a short id, a slug, and a path from the site root', () => {
+    expect(isAuthorPagePath(`/author/${shortId}/quincy-quill`)).toBe(true);
+    expect(isAuthorPagePath(`/author/${shortId}/quincy-quill/3`)).toBe(true);
+    expect(isAuthorPagePath('/author/1abc/quincy-quill')).toBe(false);
+    expect(isAuthorPagePath('/about')).toBe(false);
+    expect(isAuthorPagePath(`https://example.com/author/${shortId}/quincy-quill`)).toBe(false);
+  });
+
+  test('the position of the next item is the one of the page the model gave, for a plain listing only', () => {
+    expect(authorItemsPosition(20, 10, '')).toBe(30);
+    expect(authorItemsPosition(20, 10, 'sea')).toBe(10);
+    expect(authorItemsPosition(0, 0, '')).toBe(0);
   });
 });
 

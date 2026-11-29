@@ -10,7 +10,7 @@ import type { AuthorNodeModel } from '@/lib/authors';
 import { componentNodeId } from '@/lib/componentNodeId';
 
 /** The `entry` values of the `*-params` child of a component node, on top of the attributes of the node. */
-function collectComponentParams(content: ContentElement): Record<string, string> {
+export function collectComponentParams(content: ContentElement): Record<string, string> {
   const raw: Record<string, string> = { ...content.attributes };
   for (const child of content.elements ?? []) {
     if (child.nodeType.endsWith('-params')) {

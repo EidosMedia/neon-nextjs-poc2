@@ -105,7 +105,7 @@ export function safeContacts(metadata: AuthorsMetadata | undefined): AuthorConta
 /** The nickname (sanitized rich text) as inline nodes, or undefined when it is empty. */
 export function nickNameInline(html: string | undefined): SummaryInline[] | undefined {
   if (!html) return undefined;
-  const paragraphs = sanitizeZoneSummary(html, { maxVisible: 200 });
+  const paragraphs = sanitizeZoneSummary(html, { maxVisible: 200, maxSerialized: 8000 });
   if (!paragraphs) return undefined;
   const inline: SummaryInline[] = [];
   paragraphs.forEach((paragraph, index) => {
@@ -113,6 +113,27 @@ export function nickNameInline(html: string | undefined): SummaryInline[] | unde
     inline.push(...paragraph.children);
   });
   return inline;
+}
+
+/**
+ * The path of an Author page as the backend gives it: `/<prefix>/<short id>/<slug>[/<page>]`, with its query or fragment
+ * if any. The short id is the one of AuthorShortId (base 36, at most 25 characters).
+ */
+const AUTHOR_PAGE_PATH = /^\/[^/?#]+\/[0-9a-z]{13,25}\/[^/?#]+(?:\/[1-9][0-9]*)?\/?(?:[?#].*)?$/;
+
+/** An Author page, as the backend answers its address (a slug that moved is answered with a redirect to it). */
+export function isAuthorPagePath(href: string): boolean {
+  return AUTHOR_PAGE_PATH.test(href);
+}
+
+/**
+ * The address of an Author page with the trailing slash the front end serves it with (`trailingSlash`), so a link does
+ * not take a redirect to it. Any other address is returned unchanged.
+ */
+export function withAuthorPageSlash(href: string): string {
+  if (!isAuthorPagePath(href)) return href;
+  const [, path, suffix] = /^([^?#]*)(.*)$/.exec(href) ?? [href, href, ''];
+  return path.endsWith('/') ? href : `${path}/${suffix}`;
 }
 
 export type AuthorView = {

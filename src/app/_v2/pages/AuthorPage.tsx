@@ -56,6 +56,7 @@ async function AuthorPage({ data }: PageProps) {
   }
 
   const total = (data.model as unknown as { authorItemsCount?: number }).authorItemsCount ?? nodes.length;
+  const start = (data.model as unknown as { authorItemsOffset?: number }).authorItemsOffset ?? 0;
   const siteLabel = data.siteNode?.attributes?.sitename || data.siteData?.siteName || data.siteNode?.name;
 
   // the biography of the story of the Author: the short one (summary) and the long one (text)
@@ -112,7 +113,7 @@ async function AuthorPage({ data }: PageProps) {
             </p>
           </div>
         </header>
-        <AuthorItems authorId={root.id as string} authorName={view.name} initial={nodes.map(nodeData => ({ nodeData }))} total={total} />
+        <AuthorItems authorId={root.id as string} authorName={view.name} initial={nodes.map(nodeData => ({ nodeData }))} total={total} start={start} />
       </div>
     </PageShell>
   );

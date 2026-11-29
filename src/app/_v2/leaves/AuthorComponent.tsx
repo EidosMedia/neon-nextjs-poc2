@@ -1,15 +1,26 @@
 import clsx from 'clsx';
 import { isSafeHref } from '@/lib/accessories/sanitizeZoneSummary';
+import type { SummaryInline } from '@/lib/accessories/zoneHeadTypes';
 import {
   contactIconUrl,
   embeddedAuthorsToShow,
   resolveAuthorSettings,
   resolveAuthorView,
   resolveEmbeddedAuthors,
+  withAuthorPageSlash,
   type AuthorContact,
   type AuthorNodeModel,
 } from '@/lib/authors';
 import { renderInline } from '../zones/ZoneTitle';
+
+/** The inline nodes without their links, the text of the links kept (a link can not be nested in another one). */
+function withoutLinks(nodes: SummaryInline[]): SummaryInline[] {
+  return nodes.flatMap((node): SummaryInline[] => {
+    if (node.kind === 'link') return withoutLinks(node.children);
+    if (node.kind === 'mark') return [{ ...node, children: withoutLinks(node.children) }];
+    return [node];
+  });
+}
 
 type Attributes = Record<string, unknown> | undefined;
 
@@ -44,8 +55,10 @@ export function AuthorComponent({ attributes, model }: { attributes?: Attributes
   const view = resolveAuthorView(model);
   if (!view) return null;
   const { align, look, contacts } = resolveAuthorSettings(attributes);
-  const href = view.url && isSafeHref(view.url) ? view.url : undefined;
-  const label = view.nickName ? renderInline(view.nickName) : view.name;
+  const href = view.url && isSafeHref(view.url) ? withAuthorPageSlash(view.url) : undefined;
+  // the nickname is the text of the link of the author: its own links can not be nested in it
+  const nickName = view.nickName && (href ? withoutLinks(view.nickName) : view.nickName);
+  const label = nickName ? renderInline(nickName) : view.name;
 
   return (
     <aside className={clsx('v2-author', `v2-author--${align}`)} data-look={look} data-testid="author-component">
@@ -78,8 +91,8 @@ export function EmbeddedAuthors({ mode, model }: { mode: unknown; model?: Author
       {authors.map((author, index) => (
         <span key={author.id}>
           {index > 0 && ', '}
-          {author.url && isSafeHref(author.url) ? (
-            <a href={author.url} rel="author">
+          {author.url && isSafeHref(author.url) && resolved === 'on' ? (
+            <a href={withAuthorPageSlash(author.url)} rel="author">
               {author.name}
             </a>
           ) : (

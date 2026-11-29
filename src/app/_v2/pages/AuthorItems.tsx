@@ -3,7 +3,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import type { WebpageNodeModel } from '@eidosmedia/neon-frontoffice-ts-sdk';
 import { isSafeHref } from '@/lib/accessories/sanitizeZoneSummary';
-import { appendAuthorItems, authorItemsSearchParams, hasMoreAuthorItems } from '@/lib/authorItems';
+import { appendAuthorItems, authorItemsPosition, authorItemsSearchParams, hasMoreAuthorItems } from '@/lib/authorItems';
 import SearchIcon from '../chrome/SearchIcon';
 import { resolveTeaserFields } from '../lib/itemView';
 import { formatRefDate } from '../special/searchLogic';
@@ -19,6 +19,8 @@ type Props = {
   initial: Result[];
   /** How much content the Author has (the count of the model). */
   total: number;
+  /** The position of the first item of the page the model gave, in the content of the Author (0 on the first page). */
+  start?: number;
 };
 
 /** A story of the Author: picture 3:2, kicker, headline kept to two lines, date. */
@@ -45,7 +47,7 @@ function AuthorCard({ node }: { node: any }) {
  * box looks for a text in the full text of the articles and liveblogs of the Author, with the rules of the search page
  * (the stories of the Author only); emptied, it gives the latest stories again.
  */
-export default function AuthorItems({ authorId, authorName, initial, total }: Props) {
+export default function AuthorItems({ authorId, authorName, initial, total, start = 0 }: Props) {
   const id = useId();
   const [items, setItems] = useState<Result[]>(initial);
   const [count, setCount] = useState<number>(total);
@@ -79,7 +81,7 @@ export default function AuthorItems({ authorId, authorName, initial, total }: Pr
     [authorId],
   );
 
-  const more = hasMoreAuthorItems(items.length, count) && !failed;
+  const more = hasMoreAuthorItems(authorItemsPosition(start, items.length, activeQuery), count) && !failed;
 
   // the next page is read when the button comes near the viewport, or when the reader asks for it
   useEffect(() => {
@@ -87,13 +89,14 @@ export default function AuthorItems({ authorId, authorName, initial, total }: Pr
     if (!node || !more || loading || typeof IntersectionObserver === 'undefined') return undefined;
     const observer = new IntersectionObserver(
       entries => {
-        if (entries.some(entry => entry.isIntersecting)) void load(activeQuery, items.length);
+        if (entries.some(entry => entry.isIntersecting))
+          void load(activeQuery, authorItemsPosition(start, items.length, activeQuery));
       },
       { rootMargin: '400px' },
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [more, loading, load, activeQuery, items.length]);
+  }, [more, loading, load, activeQuery, items.length, start]);
 
   const submit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -169,14 +172,14 @@ export default function AuthorItems({ authorId, authorName, initial, total }: Pr
       {failed && (
         <p className="v2-search__status" role="alert">
           The articles could not be loaded.{' '}
-          <button type="button" className="v2-btn v2-btn--link" onClick={() => void load(activeQuery, activeQuery ? 0 : items.length)}>
+          <button type="button" className="v2-btn v2-btn--link" onClick={() => void load(activeQuery, activeQuery ? 0 : start + items.length)}>
             Try again
           </button>
         </p>
       )}
       {more && !loading && (
         <div className="v2-author-items__more">
-          <button ref={sentinel} type="button" className="v2-btn" onClick={() => void load(activeQuery, items.length)}>
+          <button ref={sentinel} type="button" className="v2-btn" onClick={() => void load(activeQuery, authorItemsPosition(start, items.length, activeQuery))}>
             Load more stories
           </button>
         </div>
