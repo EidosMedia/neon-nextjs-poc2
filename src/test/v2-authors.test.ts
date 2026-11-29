@@ -6,7 +6,7 @@ import {
   hasMoreAuthorItems,
 } from '@/lib/authorItems';
 import { componentNodeId } from '@/lib/componentNodeId';
-import { authorInitials, authorPhotoUrl, authorTags } from '@/lib/authors';
+import { authorInitials, authorPhotoUrl, authorSummary, authorTags } from '@/lib/authors';
 import { AuthorComponent, EmbeddedAuthors } from '@/app/_v2/leaves/AuthorComponent';
 import {
   contactIconUrl,
@@ -113,6 +113,22 @@ describe('AuthorComponent', () => {
     expect(html).not.toContain('Evil');
     expect(html).toContain('Site');
     expect(html).not.toContain('../bad');
+  });
+
+  test('the name, the summary and the contacts are one aligned block with the contacts as a list under the name', () => {
+    const html = render({ align: 'right', look: 'summary', contacts: 'on' });
+    const body = html.slice(html.indexOf('v2-author__body'));
+    expect(html).toContain('v2-author--right');
+    expect(body.indexOf('v2-author__name')).toBeLessThan(body.indexOf('v2-author__summary'));
+    expect(body.indexOf('v2-author__summary')).toBeLessThan(body.indexOf('<ul class="v2-author__contacts"'));
+    expect(body.match(/<li>/g)).toHaveLength(2);
+  });
+
+  test('the summary is the one of the node, else the text of the summary element of its content', () => {
+    const content = { elements: [{ nodeType: 'story', elements: [{ nodeType: 'summary', elements: [{ nodeType: 'p', elements: [{ nodeType: 'plainText', value: 'Reports  on' }, { nodeType: 'plainText', value: 'the sea.' }] }] }] }] };
+    expect(authorSummary({ summary: ' From the node ', files: { content: { data: content } } })).toBe('From the node');
+    expect(authorSummary({ files: { content: { data: content } } })).toBe('Reports on the sea.');
+    expect(authorSummary({ title: 'Plain' })).toBeUndefined();
   });
 
   test('the view of an Author falls back to the title when the author attributes are missing', () => {

@@ -24,8 +24,29 @@ export type AuthorNodeModel = {
   title?: string;
   summary?: string;
   url?: string;
+  files?: { content?: { data?: ContentTextNode } };
   attributes?: { authorMeta?: AuthorMeta; linkedAuthors?: LinkedAuthor[] } & Record<string, unknown>;
 };
+
+/** A node of the JSON content of a story, as far as the text of an element is concerned. */
+export type ContentTextNode = { nodeType?: string; text?: string; value?: string; elements?: ContentTextNode[] };
+
+const nodeText = (node: ContentTextNode | undefined): string =>
+  (node?.elements ?? []).map(child => (child.elements ? nodeText(child) : (child.text ?? child.value ?? ''))).join(' ');
+
+const findNode = (node: ContentTextNode | undefined, nodeType: string): ContentTextNode | undefined =>
+  node?.nodeType === nodeType ? node : (node?.elements ?? []).map(child => findNode(child, nodeType)).find(Boolean);
+
+/**
+ * The short biography of an Author: the `summary` of its node, which the check-in fills from the story, else the text of
+ * the `summary` element of the delivered content (an Author checked in before the hook existed has no node summary).
+ */
+export function authorSummary(model: AuthorNodeModel | null | undefined): string | undefined {
+  const own = model?.summary?.trim();
+  if (own) return own;
+  const fromContent = nodeText(findNode(model?.files?.content?.data, 'summary')).replace(/\s+/g, ' ').trim();
+  return fromContent || undefined;
+}
 
 export const AUTHOR_ALIGNS = ['left', 'center', 'right'] as const;
 export const AUTHOR_LOOKS = ['simple', 'summary'] as const;
@@ -112,7 +133,7 @@ export function resolveAuthorView(model: AuthorNodeModel | null | undefined): Au
     name,
     url: model.url || undefined,
     nickName: nickNameInline(meta?.authorsMetadata?.nickName),
-    summary: model.summary?.trim() || undefined,
+    summary: authorSummary(model),
     contacts: safeContacts(meta?.authorsMetadata),
   };
 }

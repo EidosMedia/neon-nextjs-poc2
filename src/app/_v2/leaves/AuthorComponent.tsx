@@ -34,8 +34,10 @@ export function AuthorContacts({ contacts }: { contacts: AuthorContact[] }) {
 }
 
 /**
- * The author component of a story body (`author-component`, NEON-2778): the Author is rendered inline, aligned as the
- * editor set, with the citation of its summary when the look is `summary` and the contacts when they are on.
+ * The author component of a story body (`author-component`, NEON-2778): the Author is rendered inline, the block placed
+ * (left, centre or right) as the editor set, its text always reading from the left: the name or nickname, the citation of
+ * the summary when the look is `summary`, and the contacts as a list under the name when they are on. The editor renderer
+ * (`AuthorRenderer` in the `ui-custom` components) draws the same structure, so what is set there is what is seen here.
  * An empty component (a template placeholder) or an Author that is not published has no node and renders nothing.
  */
 export function AuthorComponent({ attributes, model }: { attributes?: Attributes; model?: AuthorNodeModel | null }) {
@@ -47,15 +49,17 @@ export function AuthorComponent({ attributes, model }: { attributes?: Attributes
 
   return (
     <aside className={clsx('v2-author', `v2-author--${align}`)} data-look={look} data-testid="author-component">
-      {href ? (
-        <a className="v2-author__name" href={href} rel="author">
-          {label}
-        </a>
-      ) : (
-        <span className="v2-author__name">{label}</span>
-      )}
-      {look === 'summary' && view.summary && <p className="v2-author__summary">“{view.summary}”</p>}
-      {contacts === 'on' && <AuthorContacts contacts={view.contacts} />}
+      <div className="v2-author__body">
+        {href ? (
+          <a className="v2-author__name" href={href} rel="author">
+            {label}
+          </a>
+        ) : (
+          <span className="v2-author__name">{label}</span>
+        )}
+        {look === 'summary' && view.summary && <p className="v2-author__summary">“{view.summary}”</p>}
+        {contacts === 'on' && <AuthorContacts contacts={view.contacts} />}
+      </div>
     </aside>
   );
 }
