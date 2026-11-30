@@ -470,6 +470,25 @@ Periodic site refresh failures are logged and retain the last successful LIVE/PR
 For full details, debugging steps, and how to extend tag coverage to new content types,
 see the **`frontend-cache-management`** skill.
 
+### Cache Scope and Replicas
+
+The `'use cache'` entries use the Next.js default cache handler, which is in-memory and per process. Consequences for
+deployment (chart: `nextjs-poc2-headless-site-ci`, see its README "Deployment tuning"):
+
+- A pod restart empties the cache; the cache is rebuilt from Neon, so no persistent volume is needed for it.
+- `POST /api/cache` reaches one pod only (the Service load-balances it). More than one replica leaves the others serving
+  stale content. Do not scale out without a shared `cacheHandlers` implementation (for example Valkey/Redis) or a
+  per-pod invalidation fan-out.
+- `GET /api/health` calls Neon (`getBackendInfo`). Use it for readiness and startup, never for liveness.
+
+### Build-time log noise
+
+`next build` prints `[uicomponents] Marvin shim bundle fetch failed: ReferenceError: connection is not defined`
+(`src/app/api/shims/marvin/route.ts`) and a `users-error` about `cookies()` during prerendering (`/api/users`). With
+`cacheComponents` Next tries to prerender GET route handlers; `connection` is a global set by `instrumentation.ts`
+`register()`, which does not run at build time. The routes stay dynamic (`ƒ`) and the build succeeds; at runtime the
+connection exists. Both are expected. Do not "fix" them by moving Neon calls to build time.
+
 ### Cache Documentation Maintenance
 
 When cache behavior changes, verify the implementation in `src/utilities/pageCache.ts` and
