@@ -46,7 +46,8 @@ export function AuthorContacts({ contacts }: { contacts: AuthorContact[] }) {
 
 /**
  * The author component of a story body (`author-component`, NEON-2778): the Author is rendered inline, the block placed
- * (left, centre or right) as the editor set, its text always reading from the left: the name or nickname, the citation of
+ * (left, centre or right) as the editor set, its text reading from the left but aligned to the right border in the box on the
+ * right: the circle of the photo of the Author and the name or nickname, the citation of
  * the summary when the look is `summary`, and the contacts as a list under the name when they are on. The editor renderer
  * (`AuthorRenderer` in the `ui-custom` components) draws the same structure, so what is set there is what is seen here.
  * An empty component (a template placeholder) or an Author that is not published has no node and renders nothing.
@@ -58,7 +59,14 @@ export function AuthorComponent({ attributes, model }: { attributes?: Attributes
   const href = view.url && isSafeHref(view.url) ? withAuthorPageSlash(view.url) : undefined;
   // the nickname is the text of the link of the author: its own links can not be nested in it
   const nickName = view.nickName && (href ? withoutLinks(view.nickName) : view.nickName);
-  const label = nickName ? renderInline(nickName) : view.name;
+  const text = nickName ? renderInline(nickName) : view.name;
+  // the circle of the square photo, as high as the name, on its left
+  const label = (
+    <>
+      {view.photo && <img className="v2-author__photo" src={view.photo} alt="" />}
+      <span>{text}</span>
+    </>
+  );
 
   return (
     <aside className={clsx('v2-author', `v2-author--${align}`)} data-look={look} data-testid="author-component">

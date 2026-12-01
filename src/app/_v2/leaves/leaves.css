@@ -289,16 +289,25 @@
   .root[data-engine="v2"] .v2-author--left .v2-author__body { margin-inline: 0 auto; }
   .root[data-engine="v2"] .v2-author--center .v2-author__body { margin-inline: auto; }
   .root[data-engine="v2"] .v2-author--right .v2-author__body { margin-inline: auto 0; }
-  .root[data-engine="v2"] .v2-author__name { font-family: var(--v2-font-heading); font-weight: 700; color: var(--v2-link); }
+  .root[data-engine="v2"] .v2-author__name { display: flex; align-items: center; gap: 0.4em; font-family: var(--v2-font-heading); font-weight: 700; color: var(--v2-link); }
+  /* the circle of the photo is 1.6 times the font of the name */
+  .root[data-engine="v2"] .v2-author__photo { width: 1.6em; height: 1.6em; flex: none; border-radius: 50%; object-fit: cover; display: block; }
+  /* the box on the right: every line is aligned to its right border */
+  .root[data-engine="v2"] .v2-author--right .v2-author__body { text-align: right; }
+  .root[data-engine="v2"] .v2-author--right .v2-author__name { justify-content: flex-end; }
   .root[data-engine="v2"] .v2-author__summary { margin: var(--v2-space-1) 0 0; font-style: italic; color: var(--v2-text-muted); }
   .root[data-engine="v2"] .v2-author__contacts { display: flex; flex-wrap: wrap; gap: var(--v2-space-1) var(--v2-space-2); margin: var(--v2-space-1) 0 0; padding: 0; list-style: none; }
   /* the contacts of the author component are a list under the name; the author page head keeps its row of buttons */
   .root[data-engine="v2"] .v2-author .v2-author__contacts { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; gap: var(--v2-space-1); margin-top: var(--v2-space-2); }
+  .root[data-engine="v2"] .v2-author--right .v2-author__contacts { align-items: flex-end; }
   /* the list of the story text (disc, margins, padding) does not apply to the contacts of the author component */
   .root[data-engine="v2"] .v2-leaf__text .v2-author__contacts { list-style: none; padding-inline-start: 0; margin-block: var(--v2-space-2) 0; }
   .root[data-engine="v2"] .v2-leaf__text .v2-author__contacts li { margin: 0; padding: 0; }
   .root[data-engine="v2"] .v2-author__contacts a { display: inline-flex; align-items: center; gap: 6px; font-size: var(--v2-fs-meta, 0.875rem); color: var(--v2-text-muted); }
   .root[data-engine="v2"] .v2-author__icon { width: 14px; height: 14px; flex: none; }
+  /* an embedded story or liveblog that shows its Authors: a link covers the card, the links of the Authors are above it */
+  .root[data-engine="v2"] .v2-embed-card { position: relative; }
+  .root[data-engine="v2"] .v2-embed-card__cover { position: absolute; inset: 0; z-index: 0; }
   .root[data-engine="v2"] .v2-embedded-authors { margin: var(--v2-space-1) 0 0; font-size: var(--v2-fs-meta, 0.875rem); color: var(--v2-text-muted); }
   .root[data-engine="v2"] .v2-embedded-authors--right { text-align: right; }
   /* ---------- Page of an Author: the biography, then the articles ---------- */

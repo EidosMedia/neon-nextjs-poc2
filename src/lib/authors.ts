@@ -18,13 +18,14 @@ export type AuthorMeta = {
   authorsMetadata?: AuthorsMetadata;
 };
 
-export type LinkedAuthor = { id: string; name: string; nickName?: string; url?: string };
+export type LinkedAuthor = { id: string; name: string; nickName?: string; url?: string; photo?: string };
 
 export type AuthorNodeModel = {
   title?: string;
   summary?: string;
   url?: string;
   files?: { content?: { data?: ContentTextNode } };
+  links?: unknown;
   attributes?: { authorMeta?: AuthorMeta; linkedAuthors?: LinkedAuthor[] } & Record<string, unknown>;
 };
 
@@ -80,9 +81,12 @@ export const resolveEmbeddedAuthors = (value: unknown): EmbeddedAuthorsMode => p
 
 const ICON_NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
+/** Where the front office serves the SVG of the contact icons (the uicomponents service behind its proxy). */
+export const CONTACT_ICONS_BASE = '/shared/uicomponents/icons/contacts';
+
 /** The SVG of a contact icon, served by the uicomponents service through the front-office proxy. */
 export function contactIconUrl(icon: string | undefined): string | undefined {
-  return icon && ICON_NAME.test(icon) ? `/shared/uicomponents/icons/contacts/${icon}.svg` : undefined;
+  return icon && ICON_NAME.test(icon) ? `${CONTACT_ICONS_BASE}/${icon}.svg` : undefined;
 }
 
 /** A contact link is rendered only for the schemes Neon accepts (`https`, `mailto`, `tel`), never for anything else. */
@@ -143,6 +147,8 @@ export type AuthorView = {
   nickName?: SummaryInline[];
   summary?: string;
   contacts: AuthorContact[];
+  /** The square photo of the circle left of the name. */
+  photo?: string;
 };
 
 /** The view of an Author from its delivered node; undefined when the node is not an Author the site can show. */
@@ -156,8 +162,13 @@ export function resolveAuthorView(model: AuthorNodeModel | null | undefined): Au
     nickName: nickNameInline(meta?.authorsMetadata?.nickName),
     summary: authorSummary(model),
     contacts: safeContacts(meta?.authorsMetadata),
+    photo: safePhoto(authorPhotoUrl(model)),
   };
 }
+
+/** A photo is loaded from a path of the site or from https only. */
+export const safePhoto = (url: string | undefined): string | undefined =>
+  url && (url.startsWith('/') || url.startsWith('https://')) && !/\s/.test(url) ? url : undefined;
 
 /** The Authors of an embedded story to show, according to the flag; at most the 20 that the delivery gives. */
 export function embeddedAuthorsToShow(

@@ -6,7 +6,7 @@ import { ArticleModel } from '@/types/models';
 import ContentEditable from '@/app/components/utilities/ContentEditable';
 import CustomComponent from '@/app/components/base/CustomComponentClient';
 import { AuthorComponent, EmbeddedAuthors } from '@/app/_v2/leaves/AuthorComponent';
-import type { AuthorNodeModel } from '@/lib/authors';
+import { CONTACT_ICONS_BASE, resolveEmbeddedAuthors, type AuthorNodeModel } from '@/lib/authors';
 import { componentNodeId } from '@/lib/componentNodeId';
 
 /** The `entry` values of the `*-params` child of a component node, on top of the attributes of the node. */
@@ -477,7 +477,11 @@ export const renderContent = (
         if (content.nodeType === 'author-component') {
           return <AuthorComponent key={key} attributes={params} model={model as AuthorNodeModel | undefined} />;
         }
-        // NEON-2778: the `authors` flag of a story embedding (on | off | name-right) shows the Authors of the item.
+        // NEON-2778: the Authors of the embedded item (`authors` on | name-right, `authorContacts`) are drawn by the shared
+        // renderer of the card (the same one of the story editor), inside the card.
+        const embedsAuthors = content.nodeType === 'story-component' || content.nodeType === 'liveblog-component';
+        const showsAuthors = embedsAuthors && resolveEmbeddedAuthors(params.authors) !== 'off';
+        // a component with no shared renderer keeps the names below its card
         const withAuthors = (element: ReactNode): ReactNode =>
           content.nodeType === 'story-component' ? (
             <Fragment key={key}>
@@ -497,7 +501,6 @@ export const renderContent = (
             else if (v !== '' && !Number.isNaN(Number(v))) attrs[k] = Number(v);
             else attrs[k] = v;
           }
-
           const resolved = (
             <Resolved
               key={key}
@@ -505,17 +508,28 @@ export const renderContent = (
               content={content as Record<string, unknown>}
               nodeType={content.nodeType}
               {...(model !== undefined ? { model } : {})}
+              {...(embedsAuthors ? { linkAuthors: true, contactIconsBase: CONTACT_ICONS_BASE } : {})}
             />
           );
-          return withAuthors(
-            isNavigable && itemHref ? (
+          if (isNavigable && itemHref) {
+            // The links of the Authors (author page, contacts) are inside the card, so the card can not be wrapped by
+            // a link (a link in a link): a link covers the card and the ones of the Authors are above it.
+            return showsAuthors ? (
+              <div key={key} className="v2-embed-card">
+                {resolved}
+                <Link
+                  href={itemHref}
+                  className="v2-embed-card__cover"
+                  aria-label={(model as { title?: string } | undefined)?.title ?? 'Open'}
+                />
+              </div>
+            ) : (
               <Link key={key} href={itemHref}>
                 {resolved}
               </Link>
-            ) : (
-              resolved
-            ),
-          );
+            );
+          }
+          return resolved;
         }
         const customComponent = (
           <CustomComponent

@@ -60,3 +60,20 @@ export function appendAuthorItems<T extends Identified>(current: T[], next: T[])
   const seen = new Set(current.map(item => item.nodeData?.id));
   return [...current, ...next.filter(item => !seen.has(item.nodeData?.id))];
 }
+
+/**
+ * There is nothing more to read after this page: it is the last one (shorter than asked), or it brings nothing that is
+ * not already shown. The count of the search can be higher than the content that is listed (the same story is found more
+ * than once, once for each place where it is published), so the count alone would ask for the next page for ever.
+ */
+export function authorItemsExhausted<T extends Identified>(
+  current: T[],
+  page: T[],
+  offset: number,
+  limit = AUTHOR_ITEMS_PAGE_SIZE,
+): boolean {
+  if (page.length < limit) return true;
+  if (offset === 0) return false;
+  const seen = new Set(current.map(item => item.nodeData?.id));
+  return page.every(item => seen.has(item.nodeData?.id));
+}

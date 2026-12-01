@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import {
   appendAuthorItems,
   authorItemsPosition,
+  authorItemsExhausted,
   authorItemsSearchParams,
   hasMoreAuthorItems,
 } from '@/lib/authorItems';
@@ -155,6 +156,20 @@ describe('AuthorComponent', () => {
     expect(body.match(/<li>/g)).toHaveLength(2);
   });
 
+  test('the circle of the photo is in the link of the name, before the name; no photo, no circle', () => {
+    const withPhoto: AuthorNodeModel = {
+      ...model,
+      links: { system: { mainPicture: [{ dynamicCropsResourceUrls: { AuthorPortrait_small: '/p', AuthorSquare_small: '/sq?s=1' } }] } },
+    };
+    const html = render({}, withPhoto);
+    expect(html).toContain('<img class="v2-author__photo" src="/sq?s=1" alt=""/>');
+    expect(html.indexOf('v2-author__photo')).toBeGreaterThan(html.indexOf('rel="author"'));
+    expect(html.indexOf('v2-author__photo')).toBeLessThan(html.indexOf('Quill'));
+    expect(render({})).not.toContain('v2-author__photo');
+    const unsafe: AuthorNodeModel = { ...model, links: { system: { mainPicture: [{ dynamicCropsResourceUrls: { AuthorSquare_small: 'javascript:x' } }] } } };
+    expect(render({}, unsafe)).not.toContain('v2-author__photo');
+  });
+
   test('the summary is the one of the node, else the text of the summary element of its content', () => {
     const content = { elements: [{ nodeType: 'story', elements: [{ nodeType: 'summary', elements: [{ nodeType: 'p', elements: [{ nodeType: 'plainText', value: 'Reports  on' }, { nodeType: 'plainText', value: 'the sea.' }] }] }] }] };
     expect(authorSummary({ summary: ' From the node ', files: { content: { data: content } } })).toBe('From the node');
@@ -268,6 +283,16 @@ describe('the content of the page of an Author', () => {
     expect(hasMoreAuthorItems(20, 45)).toBe(true);
     expect(hasMoreAuthorItems(45, 45)).toBe(false);
     expect(hasMoreAuthorItems(0, undefined)).toBe(false);
+  });
+
+  test('the reading stops on a short page or on a page with nothing new, so a count above the content does not loop', () => {
+    const item = (id: string) => ({ nodeData: { id } });
+    // the search counts the same story twice (two places): 20 asked, 1 shown, the next page has only the same story
+    expect(authorItemsExhausted([item('a')], [item('a')], 1)).toBe(true);
+    expect(authorItemsExhausted([item('a')], [item('a'), item('a')], 0)).toBe(true);
+    const full = Array.from({ length: 20 }, (_, i) => item(`n${i}`));
+    expect(authorItemsExhausted([item('a')], full, 1)).toBe(false);
+    expect(authorItemsExhausted(full, full, 20)).toBe(true);
   });
 
   test('a page is appended without repeating a content already shown', () => {

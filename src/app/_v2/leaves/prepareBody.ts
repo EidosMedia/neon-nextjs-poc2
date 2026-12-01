@@ -1,18 +1,10 @@
 import type { ComponentType } from 'react';
 import { headers } from 'next/headers';
 import type { ContentElement } from '@eidosmedia/neon-frontoffice-ts-sdk';
-import { collectComponentParams, findCustomComponentNodes } from '@/utilities/content';
+import { findCustomComponentNodes } from '@/utilities/content';
 import { componentNodeId } from '@/lib/componentNodeId';
 import { resolveServerComponent } from '@/services/uiComponentsServerLoader';
 import { getAuthOptions } from '@/utilities/security';
-
-/**
- * The embedded nodes that a component renders from: an author component (its Author is drawn from the node) and a story
- * that shows the Authors of its item (the `authors` flag on or name-right). Any other embedded node keeps rendering as before.
- */
-const needsEmbeddedNode = (n: ContentElement): boolean =>
-  n.nodeType === 'author-component' ||
-  (n.nodeType === 'story-component' && ['on', 'name-right'].includes(collectComponentParams(n).authors));
 
 /**
  * Pre-resolves custom components server-side and pre-fetches embedded Neon nodes so renderContent
@@ -38,7 +30,7 @@ export async function prepareBody(
   const auth = await getAuthOptions();
   await Promise.all(
     customNodes
-      .filter(n => needsEmbeddedNode(n) && componentNodeId(n.attributes) !== undefined)
+      .filter(n => componentNodeId(n.attributes) !== undefined)
       .map(async n => {
         const neonId = componentNodeId(n.attributes) ?? '';
         if (!neonId) return;

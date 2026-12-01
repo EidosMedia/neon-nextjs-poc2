@@ -3,7 +3,13 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import type { WebpageNodeModel } from '@eidosmedia/neon-frontoffice-ts-sdk';
 import { isSafeHref } from '@/lib/accessories/sanitizeZoneSummary';
-import { appendAuthorItems, authorItemsPosition, authorItemsSearchParams, hasMoreAuthorItems } from '@/lib/authorItems';
+import {
+  appendAuthorItems,
+  authorItemsExhausted,
+  authorItemsPosition,
+  authorItemsSearchParams,
+  hasMoreAuthorItems,
+} from '@/lib/authorItems';
 import SearchIcon from '../chrome/SearchIcon';
 import { resolveTeaserFields } from '../lib/itemView';
 import { formatRefDate } from '../special/searchLogic';
@@ -55,6 +61,9 @@ export default function AuthorItems({ authorId, authorName, initial, total, star
   const [activeQuery, setActiveQuery] = useState('');
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
+  // the last page read brought nothing new: the search is not asked again for the same page
+  const [exhausted, setExhausted] = useState(false);
+  const itemsRef = useRef<Result[]>(initial);
   const sentinel = useRef<HTMLButtonElement>(null);
   // a search that is replaced by another one must not write its late answer
   const generation = useRef(0);
@@ -64,24 +73,31 @@ export default function AuthorItems({ authorId, authorName, initial, total, star
       const mine = ++generation.current;
       setLoading(true);
       setFailed(false);
+      if (offset === 0) setExhausted(false);
       try {
         const response = await fetch(`/api/search?${authorItemsSearchParams({ authorId, query, offset })}`);
         if (!response.ok) throw new Error(String(response.status));
         const body = await response.json();
         if (mine !== generation.current) return;
         const page: Result[] = body.result ?? [];
-        setCount(typeof body.count === 'number' ? body.count : offset + page.length);
-        setItems(current => (offset === 0 ? page : appendAuthorItems(current, page)));
+        const done = authorItemsExhausted(itemsRef.current, page, offset);
+        const next = offset === 0 ? page : appendAuthorItems(itemsRef.current, page);
+        // at the end the count is what is listed (the search can count a story once for each place it is published)
+        const counted = typeof body.count === 'number' ? body.count : offset + page.length;
+        setCount(done ? authorItemsPosition(start, next.length, query) : counted);
+        setExhausted(done);
+        itemsRef.current = next;
+        setItems(next);
       } catch {
         if (mine === generation.current) setFailed(true);
       } finally {
         if (mine === generation.current) setLoading(false);
       }
     },
-    [authorId],
+    [authorId, start],
   );
 
-  const more = hasMoreAuthorItems(authorItemsPosition(start, items.length, activeQuery), count) && !failed;
+  const more = hasMoreAuthorItems(authorItemsPosition(start, items.length, activeQuery), count) && !failed && !exhausted;
 
   // the next page is read when the button comes near the viewport, or when the reader asks for it
   useEffect(() => {
