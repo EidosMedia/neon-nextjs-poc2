@@ -91,6 +91,42 @@ capability overview in the Neon technical documentation's `front-end-poc` sectio
     only module that knows the block model (assumed `model.data.links.pagelink.<area>`; the body
     contract is still undefined in Neon). `BlockSlot` renders a brand module (by block `sys.type`), or a
     webpage-like block through `ZoneRenderer`, or a dashed placeholder in PREVIEW; nothing in LIVE.
+14. Authors (biographies). An Author is a node of base type `author`; its delivered node carries
+  `attributes.authorMeta` (`authorKind`, `authorName`, `authorsMetadata` with the `nickName` rich text and the ordered `contacts` of `label`/`icon`/`uri`) and
+  a story carries its resolved, ordered Authors in `attributes.linkedAuthors`: an Author is `id`, `name`, `nickName`, `url`, `photo`
+  (small square crop, for a circle) and `contacts`; a free text author is only `name`;
+  the Author URL is the virtual page `/<prefix>/<shortid>/<slug>` that Neon owns.
+  `src/lib/authors.ts` is the only module that knows this contract.
+  - `author-component` in a story body (`align` left|center|right, `look` simple|summary, `contacts`
+    on|off, read from its `author-component-params`; defaults left, simple, off) is rendered inline by
+    `AuthorComponent` (`src/app/_v2/leaves/AuthorComponent.tsx`) from the node that `prepareBody`
+    prefetches by the `targetId` (the delivered `href` is normalized). The block is a third of the column placed by
+    `align`; in the box on the right every line is right-aligned. The name is preceded by the circle of the square
+    photo (`1.6em`, `authorPhotoUrl`). The nickname, when present, is the text of the anchor to the author page; the
+    `summary` look adds the node summary as a citation. An empty component or an Author that is not
+    delivered renders nothing. The editor component `AuthorRenderer` (in `conf/application`) has the same structure:
+    keep them in step.
+  - `story-component-params` and `liveblog-component-params` `authors` (`on` | `off` | `name-right`, default `off`) and
+    `authorContacts` (`on` | `off`, default `off`) show the `linkedAuthors` of the embedded item **inside its card**.
+    The card is drawn by the shared editor renderers (`ArticleRenderer`, `LiveblogRenderer` with `EmbeddedAuthorsBlock`),
+    loaded from the uicomponents bundle by `resolveServerComponent('editor', …)`; `renderContent` passes `linkAuthors` and
+    `contactIconsBase` and, when the Authors are shown, wraps the card in `.v2-embed-card` with a covering link
+    (`.v2-embed-card__cover`) instead of a link around the card (no link in a link). `EmbeddedAuthors` is only the fallback
+    of an embedded component without a shared renderer. `prepareBody` fetches the node of every embedded component.
+  - The author page (`sys.baseType` `author`) is `AuthorPage` (a theme barrel that exports `AuthorPage` overrides it; the
+    v2 styles apply only under `data-engine="v2"`); its model is the one of an article page: the root is the
+    Author and its `children` are the latest articles and liveblogs that mention it (10 with the baseline `articlesLimit`),
+    by first publication. The page is
+    the biography (photo or initials, name, nickname as the line under it, `summary` and `text` of the story of the Author,
+    tag chips, contact buttons, number of articles) and, after a rule, `AuthorItems`: a grid of cards with a search box, the
+    older stories read while the page is scrolled or with "Load more stories" (`/api/search`, `param.authors=<familyRef>`;
+    the queries are built by `authorItemsSearchParams` in `src/lib/authorItems.ts`; a text searches the full text of the
+    articles and liveblogs of the Author in the order of the search page; the reading stops on a page that is shorter than
+    asked or brings nothing new, `authorItemsExhausted`, because the search counts a story once for each place where it is
+    published). A legacy page of a free text author is custom data and lists the content only.
+  - Contact icons are the SVGs of the `contacts` set at `/shared/uicomponents/icons/contacts/<name>.svg`
+    (proxy of the uicomponents service), rendered 14x14. Only `https`, `mailto` and `tel` contact URIs
+    become links. The nickname goes through `sanitizeZoneSummary`, never as raw HTML.
 
 ## Project Layout
 
@@ -445,6 +481,25 @@ Periodic site refresh failures are logged and retain the last successful LIVE/PR
 
 For full details, debugging steps, and how to extend tag coverage to new content types,
 see the **`frontend-cache-management`** skill.
+
+### Cache Scope and Replicas
+
+The `'use cache'` entries use the Next.js default cache handler, which is in-memory and per process. Consequences for
+deployment (chart: `nextjs-poc2-headless-site-ci`, see its README "Deployment tuning"):
+
+- A pod restart empties the cache; the cache is rebuilt from Neon, so no persistent volume is needed for it.
+- `POST /api/cache` reaches one pod only (the Service load-balances it). More than one replica leaves the others serving
+  stale content. Do not scale out without a shared `cacheHandlers` implementation (for example Valkey/Redis) or a
+  per-pod invalidation fan-out.
+- `GET /api/health` calls Neon (`getBackendInfo`). Use it for readiness and startup, never for liveness.
+
+### Build-time log noise
+
+`next build` prints `[uicomponents] Marvin shim bundle fetch failed: ReferenceError: connection is not defined`
+(`src/app/api/shims/marvin/route.ts`) and a `users-error` about `cookies()` during prerendering (`/api/users`). With
+`cacheComponents` Next tries to prerender GET route handlers; `connection` is a global set by `instrumentation.ts`
+`register()`, which does not run at build time. The routes stay dynamic (`ƒ`) and the build succeeds; at runtime the
+connection exists. Both are expected. Do not "fix" them by moving Neon calls to build time.
 
 ### Cache Documentation Maintenance
 

@@ -1,11 +1,12 @@
 import { cookies, headers } from 'next/headers';
 import { connection as requestConnection } from 'next/server';
-import { notFound, redirect } from 'next/navigation';
+import { notFound, permanentRedirect, redirect } from 'next/navigation';
 import { resolvePageComponent, resolveRenderTheme } from '../_themeRouter';
 import LoggedUserBar from '../components/LoggedUserOverlay/LoggedUserBar';
 import ViewportFrame from '../components/LoggedUserOverlay/ViewportFrame';
 import type { Metadata } from 'next';
 import { getAuthOptions } from '@/utilities/security';
+import { isAuthorPagePath, withAuthorPageSlash } from '@/lib/authors';
 import { siteThemeOf, withSiteTheme } from '@/lib/accessories/defaultThemeAccessories';
 import { isV2Theme } from '@/lib/accessories/definitions';
 import LegacyIsland from '../_v2/ui/LegacyIsland';
@@ -132,8 +133,9 @@ export default async function Page({
     notFound();
   }
 
-  // handle redirection
+  // handle redirection; the address of an Author page that moved to its current slug is a permanent redirect with the slash
   if (result.redirectLocation) {
+    if (isAuthorPagePath(result.redirectLocation)) permanentRedirect(withAuthorPageSlash(result.redirectLocation));
     redirect(result.redirectLocation);
   }
 
@@ -148,8 +150,10 @@ export default async function Page({
   pageDataJSON.previewHost = sitePreview?.root.hostname;
 
   const theme: string = siteThemeOf(pageDataJSON?.siteNode);
-  const baseType = pageDataJSON?.model?.data?.sys?.baseType as string;
-  const type = pageDataJSON?.model?.data?.sys?.type as string;
+  // A page that Neon builds (the page of an Author) is custom data: its types are on the data itself, not in `sys`
+  const pageData = pageDataJSON?.model?.data as unknown as { sys?: Record<string, string>; baseType?: string; type?: string };
+  const baseType = (pageData?.sys?.baseType ?? pageData?.baseType) as string;
+  const type = (pageData?.sys?.type ?? pageData?.type) as string;
   console.log('Resolving page for baseType:', baseType, 'type:', type, 'theme:', theme);
 
   // Content block html is rendered on its own, without the editor toolbar
@@ -172,7 +176,8 @@ export default async function Page({
         : resolveBaseTypeKey(baseType);
   const PageComponent =
     resolvePageComponent(componentKey, theme) ??
-    (componentKey === 'ArticleGallery' ? resolvePageComponent('Article', theme) : undefined);
+    (componentKey === 'ArticleGallery' ? resolvePageComponent('Article', theme) : undefined) ??
+    (componentKey === 'AuthorPage' ? DefaultPages.AuthorPage : undefined);
 
   return (
     <div className="root" data-theme={resolveRenderTheme(theme)} data-engine={isV2Theme(resolveRenderTheme(theme)) ? 'v2' : undefined}>
@@ -200,6 +205,7 @@ function resolveBaseTypeKey(baseType: string): string {
     site: 'DefaultLanding',
     liveblog: 'Liveblog',
     article: 'Article',
+    author: 'AuthorPage',
   };
   return map[baseType] ?? 'Article';
 }

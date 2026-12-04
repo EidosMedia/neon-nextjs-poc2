@@ -1,10 +1,28 @@
 import Figure from '@/app/components/contentElements/Figure';
 import { ContentElement, PageData } from '@eidosmedia/neon-frontoffice-ts-sdk';
 import Link from 'next/link';
-import { JSX, ReactNode } from 'react';
+import { Fragment, JSX, ReactNode } from 'react';
 import { ArticleModel } from '@/types/models';
 import ContentEditable from '@/app/components/utilities/ContentEditable';
 import CustomComponent from '@/app/components/base/CustomComponentClient';
+import { AuthorComponent, EmbeddedAuthors } from '@/app/_v2/leaves/AuthorComponent';
+import { CONTACT_ICONS_BASE, resolveEmbeddedAuthors, type AuthorNodeModel } from '@/lib/authors';
+import { componentNodeId } from '@/lib/componentNodeId';
+
+/** The `entry` values of the `*-params` child of a component node, on top of the attributes of the node. */
+export function collectComponentParams(content: ContentElement): Record<string, string> {
+  const raw: Record<string, string> = { ...content.attributes };
+  for (const child of content.elements ?? []) {
+    if (child.nodeType.endsWith('-params')) {
+      for (const entry of child.elements ?? []) {
+        if (entry.nodeType === 'entry' && entry.attributes?.key) {
+          raw[entry.attributes.key] = entry.attributes.value ?? '';
+        }
+      }
+    }
+  }
+  return raw;
+}
 
 /**
  * Recursively collects all `*-component` nodes from a content tree.
@@ -446,24 +464,36 @@ export const renderContent = (
       if (content?.nodeType?.match?.(/^[a-z]+-component/)?.[0]) {
         const componentname = content.attributes?.componentname ?? '';
         const Resolved = customComponents?.get(componentname);
-        const NEON_ID_RE = /(?:^|\/)([0-9a-f]{4}-[0-9a-f]{12}-[0-9a-f]{12}-\d+)(?:\/|$)/i;
-        const neonEmbedId = (content.attributes?.href ?? '').match(NEON_ID_RE)?.[1];
+        const neonEmbedId = componentNodeId(content.attributes);
         const model = neonEmbedId ? nodeDataMap?.get(neonEmbedId) : undefined;
 
         const isNavigable = content.nodeType === 'story-component' || content.nodeType === 'liveblog-component';
         const itemHref = content.attributes?.href ?? null;
 
+        const params = collectComponentParams(content);
+
+        // NEON-2778: an author component renders the delivered Author inline; one without href (a template
+        // placeholder) or whose Author is not published has no node and renders nothing.
+        if (content.nodeType === 'author-component') {
+          return <AuthorComponent key={key} attributes={params} model={model as AuthorNodeModel | undefined} />;
+        }
+        // NEON-2778: the Authors of the embedded item (`authors` on | name-right, `authorContacts`) are drawn by the shared
+        // renderer of the card (the same one of the story editor), inside the card.
+        const embedsAuthors = content.nodeType === 'story-component' || content.nodeType === 'liveblog-component';
+        const showsAuthors = embedsAuthors && resolveEmbeddedAuthors(params.authors) !== 'off';
+        // a component with no shared renderer keeps the names below its card
+        const withAuthors = (element: ReactNode): ReactNode =>
+          content.nodeType === 'story-component' ? (
+            <Fragment key={key}>
+              {element}
+              <EmbeddedAuthors mode={params.authors} model={model as AuthorNodeModel | undefined} />
+            </Fragment>
+          ) : (
+            element
+          );
+
         if (Resolved) {
-          const raw = { ...content.attributes };
-          for (const child of content.elements ?? []) {
-            if (child.nodeType.endsWith('-params')) {
-              for (const entry of child.elements ?? []) {
-                if (entry.nodeType === 'entry' && entry.attributes?.key) {
-                  raw[entry.attributes.key] = entry.attributes.value ?? '';
-                }
-              }
-            }
-          }
+          const raw = params;
           const attrs: Record<string, string | number | boolean> = {};
           for (const [k, v] of Object.entries(raw)) {
             if (v === 'true') attrs[k] = true;
@@ -471,7 +501,6 @@ export const renderContent = (
             else if (v !== '' && !Number.isNaN(Number(v))) attrs[k] = Number(v);
             else attrs[k] = v;
           }
-
           const resolved = (
             <Resolved
               key={key}
@@ -479,15 +508,28 @@ export const renderContent = (
               content={content as Record<string, unknown>}
               nodeType={content.nodeType}
               {...(model !== undefined ? { model } : {})}
+              {...(embedsAuthors ? { linkAuthors: true, contactIconsBase: CONTACT_ICONS_BASE } : {})}
             />
           );
-          return isNavigable && itemHref ? (
-            <Link key={key} href={itemHref}>
-              {resolved}
-            </Link>
-          ) : (
-            resolved
-          );
+          if (isNavigable && itemHref) {
+            // The links of the Authors (author page, contacts) are inside the card, so the card can not be wrapped by
+            // a link (a link in a link): a link covers the card and the ones of the Authors are above it.
+            return showsAuthors ? (
+              <div key={key} className="v2-embed-card">
+                {resolved}
+                <Link
+                  href={itemHref}
+                  className="v2-embed-card__cover"
+                  aria-label={(model as { title?: string } | undefined)?.title ?? 'Open'}
+                />
+              </div>
+            ) : (
+              <Link key={key} href={itemHref}>
+                {resolved}
+              </Link>
+            );
+          }
+          return resolved;
         }
         const customComponent = (
           <CustomComponent
@@ -498,12 +540,14 @@ export const renderContent = (
             model={model}
           />
         );
-        return isNavigable && itemHref ? (
-          <Link key={key} href={itemHref}>
-            {customComponent}
-          </Link>
-        ) : (
-          customComponent
+        return withAuthors(
+          isNavigable && itemHref ? (
+            <Link key={key} href={itemHref}>
+              {customComponent}
+            </Link>
+          ) : (
+            customComponent
+          ),
         );
       }
       const CustomElement = content?.nodeType as keyof JSX.IntrinsicElements; // resolving the element name from the template as default

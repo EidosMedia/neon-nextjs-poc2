@@ -281,4 +281,70 @@
   .root[data-engine="v2"] .v2-feed__content img { max-width: 100%; height: auto; }
   .root[data-engine="v2"] .v2-feed__empty { color: var(--v2-text-muted); }
   .root[data-engine="v2"] .v2-feed__foot { display: flex; justify-content: center; margin-top: var(--v2-space-4); }
+
+  /* ---------- Authors (NEON-2778) ---------- */
+  .root[data-engine="v2"] .v2-author { margin: var(--v2-space-3) 0; padding-block: var(--v2-space-2); border-block: 1px solid var(--v2-border, currentColor); }
+  /* the block is a third of the column, placed by align; on a narrow column it takes the room it needs */
+  .root[data-engine="v2"] .v2-author__body { width: 33.333%; min-width: min(100%, 15rem); max-width: 100%; text-align: left; }
+  .root[data-engine="v2"] .v2-author--left .v2-author__body { margin-inline: 0 auto; }
+  .root[data-engine="v2"] .v2-author--center .v2-author__body { margin-inline: auto; }
+  .root[data-engine="v2"] .v2-author--right .v2-author__body { margin-inline: auto 0; }
+  .root[data-engine="v2"] .v2-author__name { display: flex; align-items: center; gap: 0.4em; font-family: var(--v2-font-heading); font-weight: 700; color: var(--v2-link); }
+  /* the circle of the photo is 1.6 times the font of the name */
+  .root[data-engine="v2"] .v2-author__photo { width: 1.6em; height: 1.6em; flex: none; border-radius: 50%; object-fit: cover; display: block; }
+  /* the box on the right: every line is aligned to its right border */
+  .root[data-engine="v2"] .v2-author--right .v2-author__body { text-align: right; }
+  .root[data-engine="v2"] .v2-author--right .v2-author__name { justify-content: flex-end; }
+  .root[data-engine="v2"] .v2-author__summary { margin: var(--v2-space-1) 0 0; font-style: italic; color: var(--v2-text-muted); }
+  .root[data-engine="v2"] .v2-author__contacts { display: flex; flex-wrap: wrap; gap: var(--v2-space-1) var(--v2-space-2); margin: var(--v2-space-1) 0 0; padding: 0; list-style: none; }
+  /* the contacts of the author component are a list under the name; the author page head keeps its row of buttons */
+  .root[data-engine="v2"] .v2-author .v2-author__contacts { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; gap: var(--v2-space-1); margin-top: var(--v2-space-2); }
+  .root[data-engine="v2"] .v2-author--right .v2-author__contacts { align-items: flex-end; }
+  /* the list of the story text (disc, margins, padding) does not apply to the contacts of the author component */
+  .root[data-engine="v2"] .v2-leaf__text .v2-author__contacts { list-style: none; padding-inline-start: 0; margin-block: var(--v2-space-2) 0; }
+  .root[data-engine="v2"] .v2-leaf__text .v2-author__contacts li { margin: 0; padding: 0; }
+  .root[data-engine="v2"] .v2-author__contacts a { display: inline-flex; align-items: center; gap: 6px; font-size: var(--v2-fs-meta, 0.875rem); color: var(--v2-text-muted); }
+  .root[data-engine="v2"] .v2-author__icon { width: 14px; height: 14px; flex: none; }
+  /* an embedded story or liveblog that shows its Authors: a link covers the card, the links of the Authors are above it */
+  .root[data-engine="v2"] .v2-embed-card { position: relative; }
+  .root[data-engine="v2"] .v2-embed-card__cover { position: absolute; inset: 0; z-index: 0; }
+  .root[data-engine="v2"] .v2-embedded-authors { margin: var(--v2-space-1) 0 0; font-size: var(--v2-fs-meta, 0.875rem); color: var(--v2-text-muted); }
+  .root[data-engine="v2"] .v2-embedded-authors--right { text-align: right; }
+  /* ---------- Page of an Author: the biography, then the articles ---------- */
+  .root[data-engine="v2"] .v2-author-page { padding-block: var(--v2-space-4) var(--v2-space-6); }
+  .root[data-engine="v2"] .v2-author-page__head { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: var(--v2-space-4); align-items: start; padding-bottom: var(--v2-space-5); }
+  .root[data-engine="v2"] .v2-author-page__photo { width: 168px; height: 168px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: color-mix(in srgb, var(--v2-brand) 14%, var(--v2-bg)); color: var(--v2-brand-text, var(--v2-brand)); font-family: var(--v2-font-heading); font-size: 40px; font-weight: 700; }
+  .root[data-engine="v2"] .v2-author-page__photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .root[data-engine="v2"] .v2-author-page__kicker { margin: 0 0 var(--v2-space-1); font-family: var(--v2-font-meta); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--v2-brand-text, var(--v2-brand)); }
+  .root[data-engine="v2"] .v2-author-page__name { margin: 0 0 var(--v2-space-1); font-family: var(--v2-font-heading); font-size: var(--v2-fs-h1, 2.5rem); line-height: 1.1; }
+  .root[data-engine="v2"] .v2-author-page__nick { margin: 0 0 var(--v2-space-2); font-family: var(--v2-font-meta); font-size: 13px; font-weight: 700; }
+  .root[data-engine="v2"] .v2-author-page__bio { max-width: 62ch; margin-bottom: var(--v2-space-2); color: var(--v2-text); }
+  .root[data-engine="v2"] .v2-author-page__bio p { margin: 0 0 var(--v2-space-2); }
+  .root[data-engine="v2"] .v2-author-page__lead { font-weight: 600; }
+  .root[data-engine="v2"] .v2-author-page__tags { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 var(--v2-space-2); padding: 0; list-style: none; }
+  .root[data-engine="v2"] .v2-author-page__tags li { padding: 4px 10px; border-radius: 2px; background: color-mix(in srgb, var(--v2-brand) 12%, var(--v2-bg)); color: var(--v2-brand-text, var(--v2-brand)); font-family: var(--v2-font-meta); font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+  .root[data-engine="v2"] .v2-author-page__head .v2-author__contacts { margin: 0 0 var(--v2-space-2); gap: 8px; }
+  .root[data-engine="v2"] .v2-author-page__head .v2-author__contacts a { padding: 6px 10px; border: 1px solid color-mix(in srgb, var(--v2-brand) 40%, var(--v2-bg)); border-radius: 4px; color: var(--v2-brand-text, var(--v2-brand)); font-weight: 600; text-decoration: none; }
+  .root[data-engine="v2"] .v2-author-page__stats { margin: 0; font-family: var(--v2-font-meta); font-size: 12px; color: var(--v2-text-muted); }
+  .root[data-engine="v2"] .v2-author-page__empty { color: var(--v2-text-muted); }
+  @media (max-width: 767px) {
+    .root[data-engine="v2"] .v2-author-page__head { grid-template-columns: minmax(0, 1fr); justify-items: start; }
+    .root[data-engine="v2"] .v2-author-page__photo { width: 120px; height: 120px; font-size: 30px; }
+  }
+
+  .root[data-engine="v2"] .v2-author-items { border-top: 2px solid var(--v2-brand); padding-top: var(--v2-space-3); }
+  .root[data-engine="v2"] .v2-author-items__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--v2-space-2); margin-bottom: var(--v2-space-3); }
+  .root[data-engine="v2"] .v2-author-items__title { margin: 0; font-family: var(--v2-font-heading); font-size: var(--v2-fs-h3, 1.25rem); color: var(--v2-brand-text, var(--v2-brand)); }
+  .root[data-engine="v2"] .v2-author-items__form { flex: 0 1 320px; min-width: 220px; }
+  .root[data-engine="v2"] .v2-author-items__count { margin: 0 0 var(--v2-space-2); font-family: var(--v2-font-meta); font-size: 13px; font-weight: 700; }
+  .root[data-engine="v2"] .v2-author-items__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--v2-space-4) var(--v2-space-3); }
+  @media (max-width: 1023px) { .root[data-engine="v2"] .v2-author-items__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 599px) { .root[data-engine="v2"] .v2-author-items__grid { grid-template-columns: minmax(0, 1fr); } }
+  .root[data-engine="v2"] .v2-author-items__more { display: flex; justify-content: center; margin-top: var(--v2-space-4); }
+  .root[data-engine="v2"] .v2-author-card__media { display: block; aspect-ratio: 3 / 2; overflow: hidden; background: color-mix(in srgb, var(--v2-brand) 12%, var(--v2-bg)); margin-bottom: var(--v2-space-1); }
+  .root[data-engine="v2"] .v2-author-card__media img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .root[data-engine="v2"] .v2-author-card__kicker { margin: 0 0 4px; font-family: var(--v2-font-meta); font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--v2-brand-text, var(--v2-brand)); }
+  .root[data-engine="v2"] .v2-author-card__title { margin: 0 0 4px; font-family: var(--v2-font-heading); font-size: var(--v2-fs-h5, 1rem); line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .root[data-engine="v2"] .v2-author-card__title a { color: inherit; text-decoration: none; }
+  .root[data-engine="v2"] .v2-author-card__date { margin: 0; font-family: var(--v2-font-meta); font-size: 11px; color: var(--v2-text-muted); }
 }

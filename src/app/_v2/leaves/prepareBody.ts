@@ -2,10 +2,9 @@ import type { ComponentType } from 'react';
 import { headers } from 'next/headers';
 import type { ContentElement } from '@eidosmedia/neon-frontoffice-ts-sdk';
 import { findCustomComponentNodes } from '@/utilities/content';
+import { componentNodeId } from '@/lib/componentNodeId';
 import { resolveServerComponent } from '@/services/uiComponentsServerLoader';
 import { getAuthOptions } from '@/utilities/security';
-
-const NEON_ID_RE = /(?:^|\/)([0-9a-f]{4}-[0-9a-f]{12}-[0-9a-f]{12}-\d+)(?:\/|$)/i;
 
 /**
  * Pre-resolves custom components server-side and pre-fetches embedded Neon nodes so renderContent
@@ -31,9 +30,9 @@ export async function prepareBody(
   const auth = await getAuthOptions();
   await Promise.all(
     customNodes
-      .filter(n => NEON_ID_RE.test(n.attributes?.href ?? ''))
+      .filter(n => componentNodeId(n.attributes) !== undefined)
       .map(async n => {
-        const neonId = n.attributes?.href.match(NEON_ID_RE)?.[1] ?? '';
+        const neonId = componentNodeId(n.attributes) ?? '';
         if (!neonId) return;
         let apiData: Record<string, unknown> = {};
         try {
